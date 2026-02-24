@@ -1,2 +1,4 @@
 # streaks_lie
-Yet another one Github activity generator
+Yet another one Github activity generator.
+
+Everything is generative.

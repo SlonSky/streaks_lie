@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GitHub Activity Generator</title>
+    <style>
+      :root {
+        --bg: #0b0f14;
+        --panel: #0f1621;
+        --text: #e7eef9;
+        --muted: #95a3b8;
+        --border: #1f2a3a;
+        --cell0: #161b22;
+        --cell1: #39d353;
+        --cell2: #26a641;
+        --cell3: #006d32;
+        --cell4: #0e4429;
+        --gap: 3px;
+        --cell: 12px;
+        --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          Arial;
+        background: radial-gradient(1200px 600px at 20% 0%, #0e1a2b, var(--bg));
+        color: var(--text);
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 24px auto;
+        padding: 0 16px;
+      }
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .title {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .title h1 {
+        margin: 0;
+        font-size: 18px;
+        letter-spacing: 0.2px;
+      }
+      .title p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.35;
+      }
+      .panel {
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.04),
+          rgba(255, 255, 255, 0.02)
+        );
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        padding: 14px;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: end;
+        margin-bottom: 12px;
+      }
+      .ctrl {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      select,
+      input[type="number"],
+      button,
+      textarea {
+        background: #0b1220;
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 10px;
+        font-size: 14px;
+        outline: none;
+      }
+      button {
+        cursor: pointer;
+        transition:
+          transform 0.06s ease,
+          border-color 0.15s ease;
+        user-select: none;
+      }
+      button:hover {
+        border-color: #2c3b55;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      .row {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .left {
+        flex: 1 1 520px;
+      }
+      .right {
+        flex: 1 1 380px;
+      }
+      .gridWrap {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        overflow: auto;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.25);
+      }
+      .dow {
+        display: grid;
+        grid-template-rows: repeat(7, var(--cell));
+        gap: var(--gap);
+        padding-top: calc(var(--cell) + var(--gap));
+      }
+      .dow div {
+        height: var(--cell);
+        font-size: 10px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+      }
+      .gridArea {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .months {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: calc(var(--cell) + var(--gap));
+        height: 12px;
+        user-select: none;
+        color: var(--muted);
+        font-size: 10px;
+      }
+      .months span {
+        display: block;
+        transform: translateX(-2px);
+      }
+      .grid {
+        display: grid;
+        grid-template-rows: repeat(7, var(--cell));
+        grid-auto-flow: column;
+        grid-auto-columns: var(--cell);
+        gap: var(--gap);
+        user-select: none;
+        touch-action: none;
+      }
+      .cell {
+        width: var(--cell);
+        height: var(--cell);
+        border-radius: 3px;
+        background: var(--cell0);
+        border: 1px solid rgba(255, 255, 255, 0.04);
+        box-sizing: border-box;
+        cursor: crosshair;
+      }
+      .cell[data-level="1"] {
+        background: var(--cell1);
+      }
+      .cell[data-level="2"] {
+        background: var(--cell2);
+      }
+      .cell[data-level="3"] {
+        background: var(--cell3);
+      }
+      .cell[data-level="4"] {
+        background: var(--cell4);
+      }
+      .hint {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      textarea {
+        margin-left: auto;
+        margin-right: auto;
+        width: 95%;
+        min-height: 320px;
+        resize: vertical;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        color: var(--muted);
+        font-size: 12px;
+        background: rgba(0, 0, 0, 0.18);
+      }
+      .kbd {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+        color: var(--text);
+        background: #0b1220;
+        border: 1px solid var(--border);
+        padding: 2px 6px;
+        border-radius: 8px;
+      }
+
+      .palette {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .palbtn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: #0b1220;
+        cursor: pointer;
+        user-select: none;
+      }
+      .palbtn:active {
+        transform: translateY(1px);
+      }
+      .palbtn[data-active="1"] {
+        border-color: #3a5177;
+        box-shadow: 0 0 0 2px rgba(156, 199, 255, 0.15) inset;
+      }
+      .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .dot.l1 {
+        background: var(--cell1);
+      }
+      .dot.l2 {
+        background: var(--cell2);
+      }
+      .dot.l3 {
+        background: var(--cell3);
+      }
+      .dot.l4 {
+        background: var(--cell4);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="top">
+        <div class="title">
+          <h1>Activity Phrase Generator</h1>
+          <p>
+            Left click to draw with the selected level. Right click to erase.
+            Drag while holding the button to paint continuously.
+          </p>
+        </div>
+        <div class="badge">
+          <span>File:</span> <span class="kbd">streaks_lie.md</span>
+          <span>Dates:</span> <span class="kbd">GIT_AUTHOR_DATE</span> +
+          <span class="kbd">GIT_COMMITTER_DATE</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="controls">
+          <div class="ctrl">
+            <label>Year</label>
+            <select id="year"></select>
+          </div>
+
+          <div class="ctrl">
+            <label>Palette (pick a paint level)</label>
+            <div class="palette" id="palette">
+              <div class="palbtn" data-level="1">
+                <span class="dot l1"></span><span class="kbd">1</span>
+              </div>
+              <div class="palbtn" data-level="2">
+                <span class="dot l2"></span><span class="kbd">2</span>
+              </div>
+              <div class="palbtn" data-level="3" data-active="1">
+                <span class="dot l3"></span><span class="kbd">3</span>
+              </div>
+              <div class="palbtn" data-level="4">
+                <span class="dot l4"></span><span class="kbd">4</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ctrl">
+            <label>Commits per level</label>
+            <div
+              class="palette"
+              title="Controls “brightness” (how many commits per day)"
+            >
+              <div class="palbtn" style="cursor: default">
+                <span class="dot l1"></span> <span>1:</span>
+                <input
+                  id="c1"
+                  type="number"
+                  min="1"
+                  max="50"
+                  value="1"
+                  style="width: 72px"
+                />
+              </div>
+              <div class="palbtn" style="cursor: default">
+                <span class="dot l2"></span> <span>2:</span>
+                <input
+                  id="c2"
+                  type="number"
+                  min="1"
+                  max="50"
+                  value="3"
+                  style="width: 72px"
+                />
+              </div>
+              <div class="palbtn" style="cursor: default">
+                <span class="dot l3"></span> <span>3:</span>
+                <input
+                  id="c3"
+                  type="number"
+                  min="1"
+                  max="50"
+                  value="6"
+                  style="width: 72px"
+                />
+              </div>
+              <div class="palbtn" style="cursor: default">
+                <span class="dot l4"></span> <span>4:</span>
+                <input
+                  id="c4"
+                  type="number"
+                  min="1"
+                  max="50"
+                  value="10"
+                  style="width: 72px"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="ctrl">
+            <label>&nbsp;</label>
+            <button id="clear">Clear</button>
+          </div>
+
+          <div class="ctrl">
+            <label>&nbsp;</label>
+            <button id="generate">Generate script</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="left">
+            <div class="gridWrap">
+              <div class="dow" aria-hidden="true">
+                <div>Sun</div>
+                <div>Mon</div>
+                <div>Tue</div>
+                <div>Wed</div>
+                <div>Thu</div>
+                <div>Fri</div>
+                <div>Sat</div>
+              </div>
+              <div class="gridArea">
+                <div class="months" id="months"></div>
+                <div class="grid" id="grid"></div>
+              </div>
+            </div>
+            <div class="hint">
+              Tip: GitHub typically shows contributions based on commit
+              timestamps, but usually only for commits in your
+              <b>default branch</b>. Make sure your git author email matches a
+              verified email on GitHub.
+            </div>
+          </div>
+
+          <div class="right">
+            <label>Bash script</label>
+            <textarea
+              id="out"
+              spellcheck="false"
+              placeholder="Click “Generate script”…"
+            ></textarea>
+            <div class="actions">
+              <button id="copy">Copy</button>
+              <button id="download">Download .sh</button>
+            </div>
+
+            <div class="hint" style="margin-top: 12px">
+              <b>How to use:</b><br />
+              1) Create a new repository and clone it locally<br />
+              2) Save the script as <span class="kbd">make_activity.sh</span
+              ><br />
+              3) Run: <span class="kbd">bash make_activity.sh</span><br />
+              4) Push: <span class="kbd">git push -u origin main</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const yearSel = document.getElementById("year");
+        const grid = document.getElementById("grid");
+        const months = document.getElementById("months");
+        const out = document.getElementById("out");
+        const clearBtn = document.getElementById("clear");
+        const genBtn = document.getElementById("generate");
+        const copyBtn = document.getElementById("copy");
+        const dlBtn = document.getElementById("download");
+        const palette = document.getElementById("palette");
+
+        const c1 = document.getElementById("c1");
+        const c2 = document.getElementById("c2");
+        const c3 = document.getElementById("c3");
+        const c4 = document.getElementById("c4");
+
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        for (let y = currentYear - 5; y <= currentYear + 1; y++) {
+          const opt = document.createElement("option");
+          opt.value = String(y);
+          opt.textContent = String(y);
+          if (y === currentYear) opt.selected = true;
+          yearSel.appendChild(opt);
+        }
+
+        let selectedLevel = 3;
+        function setSelectedLevel(lvl) {
+          selectedLevel = lvl;
+          [...palette.querySelectorAll(".palbtn")].forEach((btn) => {
+            btn.dataset.active = Number(btn.dataset.level) === lvl ? "1" : "0";
+          });
+        }
+        palette.addEventListener("click", (e) => {
+          const btn = e.target.closest(".palbtn");
+          if (!btn) return;
+          const lvl = Number(btn.dataset.level);
+          if (!lvl) return;
+          setSelectedLevel(lvl);
+        });
+
+        let state = new Map();
+        let cells = [];
+
+        function isoDate(d) {
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, "0");
+          const dd = String(d.getDate()).padStart(2, "0");
+          return `${yyyy}-${mm}-${dd}`;
+        }
+        function startOfWeekSunday(d) {
+          const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          const dow = x.getDay();
+          x.setDate(x.getDate() - dow);
+          x.setHours(0, 0, 0, 0);
+          return x;
+        }
+        function endOfWeekSaturday(d) {
+          const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+          const dow = x.getDay();
+          x.setDate(x.getDate() + (6 - dow));
+          x.setHours(0, 0, 0, 0);
+          return x;
+        }
+
+        function buildCalendar(year) {
+          state = new Map();
+          cells = [];
+          grid.innerHTML = "";
+          months.innerHTML = "";
+
+          const jan1 = new Date(year, 0, 1);
+          const dec31 = new Date(year, 11, 31);
+          const start = startOfWeekSunday(jan1);
+          const end = endOfWeekSaturday(dec31);
+
+          const totalDays = Math.round((end - start) / (24 * 3600 * 1000)) + 1;
+          const weeks = Math.ceil(totalDays / 7);
+
+          const monthAtWeek = [];
+          for (let w = 0; w < weeks; w++) {
+            const d = new Date(start);
+            d.setDate(d.getDate() + w * 7);
+            monthAtWeek.push(d.getMonth());
+          }
+          const monthNames = [
+            "Jan",
+            "Feb",
+            "Mar",
+            "Apr",
+            "May",
+            "Jun",
+            "Jul",
+            "Aug",
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec",
+          ];
+          for (let w = 0; w < weeks; w++) {
+            const span = document.createElement("span");
+            const m = monthAtWeek[w];
+            const prev = monthAtWeek[w - 1];
+            span.textContent = w === 0 || m !== prev ? monthNames[m] : "";
+            months.appendChild(span);
+          }
+
+          for (let w = 0; w < weeks; w++) {
+            for (let r = 0; r < 7; r++) {
+              const d = new Date(start);
+              d.setDate(d.getDate() + w * 7 + r);
+              const dateISO = isoDate(d);
+              const inYear = d.getFullYear() === year;
+
+              const el = document.createElement("div");
+              el.className = "cell";
+              el.dataset.date = dateISO;
+              el.dataset.level = "0";
+              el.title = `${dateISO}${inYear ? "" : " (outside year)"}`;
+              if (!inYear) el.style.opacity = "0.35";
+
+              grid.appendChild(el);
+              cells.push({ el, dateISO, inYear });
+            }
+          }
+        }
+
+        function setLevel(el, level) {
+          el.dataset.level = String(level);
+          const date = el.dataset.date;
+          if (level === 0) state.delete(date);
+          else state.set(date, level);
+        }
+
+        let drawing = false;
+        let paintMode = "add";
+        let lastPainted = null;
+
+        function paintAtTarget(target) {
+          if (
+            !target ||
+            !target.classList ||
+            !target.classList.contains("cell")
+          )
+            return;
+          if (target === lastPainted) return;
+          lastPainted = target;
+          setLevel(target, paintMode === "remove" ? 0 : selectedLevel);
+        }
+
+        function cellFromPoint(x, y) {
+          const el = document.elementFromPoint(x, y);
+          if (el && el.classList && el.classList.contains("cell")) return el;
+          return null;
+        }
+
+        grid.addEventListener("pointerdown", (e) => {
+          const t = e.target;
+          if (!t.classList.contains("cell")) return;
+          e.preventDefault();
+
+          drawing = true;
+          paintMode = e.button === 2 ? "remove" : "add";
+          lastPainted = null;
+
+          grid.setPointerCapture(e.pointerId);
+          paintAtTarget(t);
+        });
+
+        grid.addEventListener("pointermove", (e) => {
+          if (!drawing) return;
+          e.preventDefault();
+          const t = cellFromPoint(e.clientX, e.clientY);
+          paintAtTarget(t);
+        });
+
+        function stopDrawing(e) {
+          drawing = false;
+          lastPainted = null;
+          try {
+            grid.releasePointerCapture(e.pointerId);
+          } catch {}
+        }
+        grid.addEventListener("pointerup", (e) => {
+          if (drawing) {
+            e.preventDefault();
+            stopDrawing(e);
+          }
+        });
+        grid.addEventListener("pointercancel", stopDrawing);
+
+        grid.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        clearBtn.addEventListener("click", () => {
+          for (const { el } of cells) setLevel(el, 0);
+          out.value = "";
+        });
+
+        function commitsPerLevel() {
+          return {
+            1: Math.max(1, Math.min(50, Number(c1.value) || 1)),
+            2: Math.max(1, Math.min(50, Number(c2.value) || 3)),
+            3: Math.max(1, Math.min(50, Number(c3.value) || 6)),
+            4: Math.max(1, Math.min(50, Number(c4.value) || 10)),
+          };
+        }
+
+        function generateScript(year) {
+          const map = commitsPerLevel();
+          const entries = [...state.entries()]
+            .map(([date, lvl]) => ({ date, lvl }))
+            .filter((x) => x.date.startsWith(String(year) + "-"))
+            .sort((a, b) => a.date.localeCompare(b.date));
+
+          const header = [
+            `#!/usr/bin/env bash`,
+            `set -euo pipefail`,
+            ``,
+            `# Generated by Activity Phrase Generator`,
+            `# Target file: streaks_lie.md`,
+            ``,
+            `if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then`,
+            `  echo "Not inside a git repository. cd into your repo first."`,
+            `  exit 1`,
+            `fi`,
+            ``,
+            `echo "# STREAKS_LIE" > streaks_lie.md`,
+            `git add streaks_lie.md`,
+            `git commit -m "init streaks_lie" || true`,
+            ``,
+            ``,
+          ];
+
+          const body = [];
+          for (const { date, lvl } of entries) {
+            const n = map[lvl] ?? 1;
+            const ts = `${date}T12:00:00`;
+            for (let i = 1; i <= n; i++) {
+              const msg = `Commit for ${date} (${lvl}/4) #${i}`;
+              body.push(
+                `echo "# STREAKS_LIE ${date} L${lvl} #${i}" > streaks_lie.md`,
+                `git add streaks_lie.md`,
+                `GIT_AUTHOR_DATE="${ts}" GIT_COMMITTER_DATE="${ts}" git commit -m "${msg}"`,
+                ``,
+              );
+            }
+          }
+
+          const footer = [
+            `echo "Done. Now push:"`,
+            `echo "  git push -u origin main"`,
+            ``,
+            `# Notes:`,
+            `# - Ensure your git author email matches a verified email on GitHub.`,
+            `# - Contributions typically show for commits in the default branch (main/master) or gh-pages.`,
+            ``,
+          ].join("\n");
+
+          return header.join("\n") + body.join("\n") + footer;
+        }
+
+        genBtn.addEventListener("click", () => {
+          const year = Number(yearSel.value);
+          out.value = generateScript(year);
+        });
+
+        copyBtn.addEventListener("click", async () => {
+          if (!out.value.trim()) return;
+          try {
+            await navigator.clipboard.writeText(out.value);
+            copyBtn.textContent = "Copied ✓";
+            setTimeout(() => (copyBtn.textContent = "Copy"), 900);
+          } catch {
+            out.focus();
+            out.select();
+            document.execCommand("copy");
+          }
+        });
+
+        dlBtn.addEventListener("click", () => {
+          const text = out.value.trim();
+          if (!text) return;
+          const blob = new Blob([text + "\n"], { type: "text/x-shellscript" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "make_activity.sh";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        });
+
+        yearSel.addEventListener("change", () =>
+          buildCalendar(Number(yearSel.value)),
+        );
+
+        buildCalendar(Number(yearSel.value));
+        setSelectedLevel(3);
+      })();
+    </script>
+  </body>
+</html>
